@@ -101,12 +101,21 @@ Para traspasar la administración más adelante, nombra administrador a otra per
 
 ## 5. Mantener activa la base gratuita
 
-Los proyectos gratuitos de Supabase se pausan tras una semana sin uso. La tarea `mantener-activo.yml` hace una consulta liviana cada tres días. Para activarla, en el repositorio de GitHub: **Settings > Secrets and variables > Actions > New repository secret**, y crea dos:
+Los proyectos gratuitos de Supabase se pausan tras una semana con poca actividad en la base de datos. La tarea `mantener-activo.yml` hace dos consultas livianas cada 8 horas. Para activarla, en el repositorio de GitHub: **Settings > Secrets and variables > Actions > New repository secret**, y crea dos:
 
 - `SUPABASE_URL`: la misma dirección de `js/config.js`
 - `SUPABASE_CLAVE`: la misma clave pública de `js/config.js`
 
 Puedes probarla a mano desde la pestaña **Actions > Mantener activa la base de datos > Run workflow**.
+
+La frecuencia importa más de lo que parece. Supabase no publica su umbral: solo dice que *"unas pocas consultas al día"* suelen bastar, y que no lo garantiza. Una consulta cada tres días —como hacía esta tarea al principio— son dos o tres por semana, y en noviembre de 2026 llegó el aviso de pausa aunque todas las ejecuciones habían terminado bien. No fallaba: consultaba demasiado poco.
+
+Dos cosas que conviene saber:
+
+- GitHub **retrasa** las tareas programadas varias horas cuando sus máquinas están ocupadas. El intervalo real nunca es exacto, y por eso no sirve dejarlo al límite.
+- En los repositorios públicos, GitHub **desactiva** las tareas programadas tras 60 días sin actividad en el repositorio. Cuando el catálogo esté terminado y pases dos meses sin hacer cambios, esta tarea se apaga sola. Se vuelve a activar en **Actions > Mantener activa la base de datos > Enable workflow**; si alguna vez dudas, entra a esa pestaña y mira la fecha de la última ejecución.
+
+A la larga la mejor defensa no es esta tarea: cada visita a la página consulta el catálogo, así que con gente usando DendroRed la base se mantiene activa por sí sola.
 
 ## Importar datos
 

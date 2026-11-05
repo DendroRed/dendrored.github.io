@@ -1,5 +1,25 @@
-# Mantiene activo el proyecto gratuito de Supabase, que se pausa tras una semana sin uso.
-# Hace una consulta liviana cada tres días.
+# Mantiene activo el proyecto gratuito de Supabase, que se pausa tras una
+# semana con poca actividad en la base de datos.
+#
+# Supabase no publica el umbral: su documentación solo dice que "unas pocas
+# consultas al día" suelen bastar, y que no es una garantía. Este flujo
+# consultaba una vez cada tres días —dos o tres veces por semana—, y en
+# noviembre de 2026 llegó el aviso de pausa por inactividad aunque las ocho
+# ejecuciones habían terminado bien. No fallaba: consultaba demasiado poco.
+# Ahora corre cada 8 horas, tres veces al día.
+#
+# GitHub retrasa las tareas programadas varias horas cuando sus máquinas
+# están ocupadas, así que el intervalo real nunca es exacto. Con tres
+# consultas diarias el retraso deja de importar.
+#
+# OJO a largo plazo: en los repositorios públicos GitHub desactiva las tareas
+# programadas tras 60 días sin actividad en el repositorio (commits, releases,
+# fusiones; los comentarios y las estrellas no cuentan). Cuando el catálogo
+# esté terminado y pasen dos meses sin cambios, este flujo se apaga solo. Si
+# eso ocurre se vuelve a activar desde la pestaña Actions, con el botón "Enable
+# workflow". La defensa de fondo es otra: cada visita a la página consulta el
+# catálogo, así que con gente usando DendroRed la base se mantiene activa sin
+# depender de este flujo.
 #
 # Configuración (una sola vez), en el repositorio de GitHub:
 #   Settings > Secrets and variables > Actions > New repository secret
@@ -9,20 +29,35 @@ name: Mantener activa la base de datos
 
 on:
   schedule:
-    - cron: '17 12 */3 * *'   # cada 3 días, 12:17 UTC
+    - cron: '17 */8 * * *'    # cada 8 horas
   workflow_dispatch: {}       # permite ejecutarla a mano desde la pestaña Actions
 
 jobs:
   consulta:
     runs-on: ubuntu-latest
     steps:
-      - name: Consultar una especie
+      - name: Consultar la base de datos
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_CLAVE: ${{ secrets.SUPABASE_CLAVE }}
         run: |
-          estado=$(curl -s -o /dev/null -w "%{http_code}" \
-            "$SUPABASE_URL/rest/v1/especies?select=id&limit=1" \
-            -H "apikey: $SUPABASE_CLAVE")
-          echo "Respuesta: $estado"
-          test "$estado" = "200"
+          # Sin los secretos la dirección queda vacía y curl falla con un
+          # error que no dice cuál es el problema. Mejor decirlo aquí.
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_CLAVE" ]; then
+            echo "Faltan los secretos SUPABASE_URL o SUPABASE_CLAVE."
+            echo "Se agregan en Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+
+          # Dos tablas en vez de una: lo que cuenta como actividad es que la
+          # consulta llegue a la base, pero así el flujo también avisa si
+          # alguna tabla desaparece o si las reglas RLS cambian.
+          fallos=0
+          for tabla in especies sitios; do
+            estado=$(curl -s -o /dev/null -w "%{http_code}" \
+              "$SUPABASE_URL/rest/v1/$tabla?select=id&limit=1" \
+              -H "apikey: $SUPABASE_CLAVE")
+            echo "$tabla -> $estado"
+            test "$estado" = "200" || fallos=$((fallos + 1))
+          done
+          test "$fallos" = "0"
