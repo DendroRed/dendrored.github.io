@@ -21,6 +21,12 @@
 # catálogo, así que con gente usando DendroRed la base se mantiene activa sin
 # depender de este flujo.
 #
+# Cada consulta se reintenta hasta tres veces antes de dar el flujo por
+# fallido. El 19 de noviembre de 2026 una corrida falló sola entre 40 que
+# salieron bien: las dos consultas se colgaron 20 segundos y GitHub mandó un
+# correo de alarma por un tropiezo de red. Un aviso que salta por algo que se
+# arregla solo enseña a ignorar los avisos, y el próximo puede ser de verdad.
+#
 # Configuración (una sola vez), en el repositorio de GitHub:
 #   Settings > Secrets and variables > Actions > New repository secret
 #     SUPABASE_URL    → la misma dirección de js/config.js
@@ -52,12 +58,38 @@ jobs:
           # Dos tablas en vez de una: lo que cuenta como actividad es que la
           # consulta llegue a la base, pero así el flujo también avisa si
           # alguna tabla desaparece o si las reglas RLS cambian.
+          #
+          # --max-time corta la espera en 20 segundos: sin él, una conexión
+          # colgada se come el minuto entero sin decir nada. Y tres intentos
+          # separados por 15 segundos distinguen un tropiezo pasajero de un
+          # problema real; solo lo segundo merece un correo.
+          consultar() {
+            tabla=$1
+            for intento in 1 2 3; do
+              estado=$(curl -s -o /dev/null -w "%{http_code}" --max-time 20 \
+                "$SUPABASE_URL/rest/v1/$tabla?select=id&limit=1" \
+                -H "apikey: $SUPABASE_CLAVE")
+              if [ "$estado" = "200" ]; then
+                echo "$tabla -> $estado (intento $intento)"
+                return 0
+              fi
+              echo "$tabla -> $estado (intento $intento de 3)"
+              test "$intento" = "3" || sleep 15
+            done
+            echo "$tabla -> sin respuesta correcta en 3 intentos"
+            return 1
+          }
+
           fallos=0
           for tabla in especies sitios; do
-            estado=$(curl -s -o /dev/null -w "%{http_code}" \
-              "$SUPABASE_URL/rest/v1/$tabla?select=id&limit=1" \
-              -H "apikey: $SUPABASE_CLAVE")
-            echo "$tabla -> $estado"
-            test "$estado" = "200" || fallos=$((fallos + 1))
+            consultar "$tabla" || fallos=$((fallos + 1))
           done
-          test "$fallos" = "0"
+
+          if [ "$fallos" != "0" ]; then
+            echo
+            echo "La base no respondió. Revisa, en este orden:"
+            echo "  1. supabase.com/dashboard — si el proyecto aparece pausado, reanúdalo."
+            echo "  2. Que SUPABASE_URL y SUPABASE_CLAVE sigan coincidiendo con js/config.js."
+            echo "  3. Que las tablas consultadas existan y sean públicas para 'anon'."
+            exit 1
+          fi

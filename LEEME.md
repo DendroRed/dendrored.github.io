@@ -117,6 +117,8 @@ Dos cosas que conviene saber:
 
 A la larga la mejor defensa no es esta tarea: cada visita a la página consulta el catálogo, así que con gente usando DendroRed la base se mantiene activa por sí sola.
 
+Si GitHub te manda un correo de **"All jobs have failed"**, significa que las dos consultas fallaron tres veces seguidas: ya no es un tropiezo de red, sino algo que hay que mirar. El registro de la corrida —**Actions**, la corrida, el paso *Consultar la base de datos*— dice qué código devolvió cada intento, y termina con la lista de qué revisar. Un `000` es que no hubo respuesta (proyecto pausado o caído); un `401`, que la clave ya no sirve; un `404`, que la tabla no existe.
+
 ## Importar datos
 
 En **Importar** se aceptan CSV o TXT (separados por comas, punto y coma o tabulaciones), Excel, GPX, KML y GeoJSON.
