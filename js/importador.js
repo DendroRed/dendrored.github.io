@@ -57,6 +57,8 @@
     { clave: 'eps', etiqueta: 'EPS', grupo: 'crono', sinonimos: ['eps', 'expressedpopulationsignal'] },
     { clave: 'estandarizacion', etiqueta: 'Estandarización', grupo: 'crono', sinonimos: ['estandarizacion', 'detrending', 'standardization', 'metodo'] },
     { clave: 'anio_muestreo', etiqueta: 'Año de muestreo', grupo: 'crono', sinonimos: ['aniomuestreo', 'muestreo', 'samplingyear', 'anomuestreo', 'colecta', 'aniocolecta'] },
+    { clave: 'ultima_revision', etiqueta: 'Última revisión del cofechado', grupo: 'crono',
+      sinonimos: ['ultimarevision', 'revision', 'fecharevision', 'ultimocofechado', 'fechacofechado', 'cofechadoel', 'lastrevision', 'revised', 'revisada'] },
     { clave: 'disponibilidad', etiqueta: 'Disponibilidad de la serie', grupo: 'crono', sinonimos: ['disponibilidad', 'availability', 'serie', 'datos'] },
     { clave: 'enlace_serie', etiqueta: 'Enlace a la serie', grupo: 'crono', sinonimos: ['enlace', 'link', 'url', 'enlaceserie'] },
     { clave: 'doi', etiqueta: 'DOI', grupo: 'crono', sinonimos: ['doi'] },
@@ -298,6 +300,25 @@
       if ((min !== undefined && n < min) || (max !== undefined && n > max)) { errores.push(nombre + ' fuera de rango'); return null; }
       return n;
     };
+    // Fechas: AAAA-MM-DD (la que exporta DPI), DD-MM-AAAA o DD/MM/AAAA, y el
+    // número de serie con que Excel guarda una fecha cuando la celda tiene
+    // ese formato. Se descartan las imposibles (31-02) y las futuras.
+    const fecha = (t, nombre, errores) => {
+      if (t === '') return null;
+      let a, m, d;
+      let x = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(t);
+      if (x) { a = +x[1]; m = +x[2]; d = +x[3]; }
+      else if ((x = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/.exec(t))) { d = +x[1]; m = +x[2]; a = +x[3]; }
+      else if (/^\d{5}(\.\d+)?$/.test(t) && +t < 80000) {   // un año suelto (2024) no es una fecha
+        const f = new Date(Date.UTC(1899, 11, 30) + Math.floor(+t) * 86400000);
+        a = f.getUTCFullYear(); m = f.getUTCMonth() + 1; d = f.getUTCDate();
+      } else { errores.push(nombre + ' debe ser una fecha (AAAA-MM-DD)'); return null; }
+      const f = new Date(Date.UTC(a, m - 1, d));
+      if (f.getUTCFullYear() !== a || f.getUTCMonth() !== m - 1 || f.getUTCDate() !== d) { errores.push(nombre + ' no es una fecha válida'); return null; }
+      const hoy = new Date();
+      if (a < 1900 || f > Date.UTC(hoy.getFullYear(), hoy.getMonth(), hoy.getDate())) { errores.push(nombre + ' fuera de rango (no puede ser futura)'); return null; }
+      return String(a).padStart(4, '0') + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+    };
     const decimal = (t, nombre, errores, min, max) => {
       if (t === '') return null;
       const n = C.aNumero(t);
@@ -389,6 +410,7 @@
           anio_fin: entero(valor(fila, 'anio_fin'), 'año final', errores, -10000, 2100),
           anio_eps_085: entero(valor(fila, 'anio_eps_085'), 'año EPS', errores, -10000, 2100),
           anio_muestreo: entero(valor(fila, 'anio_muestreo'), 'año de muestreo', errores, 1900, 2100),
+          ultima_revision: fecha(valor(fila, 'ultima_revision'), 'última revisión', errores),
           n_arboles: entero(valor(fila, 'n_arboles'), 'n.º de árboles', errores, 1),
           n_radios: entero(valor(fila, 'n_radios'), 'n.º de radios', errores, 1),
           intercorrelacion: decimal(valor(fila, 'intercorrelacion'), 'intercorrelación', errores, -1, 1),

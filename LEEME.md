@@ -129,6 +129,7 @@ En **Importar** se aceptan CSV o TXT (separados por comas, punto y coma o tabula
 - Coordenadas: grados decimales, grados-minutos-segundos o UTM (zonas 17 a 20 sur), en WGS84, PSAD56 o SAD69. Todo se guarda en WGS84.
 - Antes de guardar se muestran las filas con errores (que no se guardan) y avisos, como sitios a menos de 500 m de otro ya registrado.
 - La `plantilla_importacion.csv` trae filas de ejemplo con todos los campos.
+- `ultima_revision` es la fecha de la **última revisión del cofechado**: cuándo se decidió por última vez qué series quedan, cuáles se corrigen y cómo. Va como `AAAA-MM-DD` (también acepta `DD-MM-AAAA` o una celda de fecha de Excel) y no puede ser futura. No es la fecha de la última edición de la ficha, que la base registra sola. DPI la exporta automáticamente en su ficha para DendroRed, junto con quien cofechó en la columna `autores`. Requiere la migración 0.5.
 
 ### Autoría al importar
 

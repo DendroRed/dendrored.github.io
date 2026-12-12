@@ -38,6 +38,14 @@
   const anio = (n) => (n === null || n === undefined) ? '—' : (n < 0 ? Math.abs(n) + ' a. C.' : String(n));
   const periodo = (a, b) => (a === null || a === undefined) && (b === null || b === undefined) ? '—' : anio(a) + '–' + anio(b);
   const fecha = (t) => t ? new Date(t).toLocaleDateString('es-CL', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
+  // Una fecha sin hora (AAAA-MM-DD). new Date('2026-12-10') la toma como
+  // medianoche en UTC, y en Chile eso es el día anterior: hay que armarla en
+  // la hora local.
+  const fechaSola = (t) => {
+    const x = /^(\d{4})-(\d{2})-(\d{2})/.exec(t || '');
+    return x ? new Date(+x[1], +x[2] - 1, +x[3]).toLocaleDateString('es-CL', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
+  };
+  const hoyISO = () => { const h = new Date(); return h.getFullYear() + '-' + String(h.getMonth() + 1).padStart(2, '0') + '-' + String(h.getDate()).padStart(2, '0'); };
   const fechaHora = (t) => t ? new Date(t).toLocaleString('es-CL', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
   const vacioANulo = (v) => (v === undefined || v === null || String(v).trim() === '') ? null : String(v).trim();
   const plural = (n, uno, varios) => n + ' ' + (n === 1 ? uno : varios);
@@ -602,7 +610,7 @@
       const filaCrono = (c) => ({
         cronologia_codigo: c.codigo, especie: c.especies ? c.especies.nombre_cientifico : null, codigo_itrdb: c.especies ? c.especies.codigo_itrdb : null,
         parametro: ETIQ.parametro[c.parametro], estado: ETIQ.estado[c.estado], anio_inicio: c.anio_inicio, anio_fin: c.anio_fin,
-        anio_eps_085: c.anio_eps_085, anio_muestreo: c.anio_muestreo, n_arboles: c.n_arboles, n_radios: c.n_radios,
+        anio_eps_085: c.anio_eps_085, anio_muestreo: c.anio_muestreo, ultima_revision: c.ultima_revision, n_arboles: c.n_arboles, n_radios: c.n_radios,
         intercorrelacion: c.intercorrelacion === null ? null : Number(c.intercorrelacion), sensibilidad_media: c.sensibilidad_media === null ? null : Number(c.sensibilidad_media),
         rbar: c.rbar === null ? null : Number(c.rbar), eps: c.eps === null ? null : Number(c.eps),
         estandarizacion: c.estandarizacion, disponibilidad_serie: ETIQ.disponibilidadCorta[c.disponibilidad], enlace_serie: c.enlace_serie,
@@ -803,6 +811,7 @@
         ${c.laboratorios ? `<dt>Laboratorio</dt><dd>${esc(c.laboratorios.nombre)}</dd>` : ''}
         ${c.estandarizacion ? `<dt>Estandarización</dt><dd>${esc(c.estandarizacion)}</dd>` : ''}
         ${c.anio_muestreo ? `<dt>Muestreo</dt><dd>${c.anio_muestreo}</dd>` : ''}
+        ${c.ultima_revision ? `<dt>Última revisión del cofechado</dt><dd>${fechaSola(c.ultima_revision)}</dd>` : ''}
         <dt>Serie de tiempo</dt><dd>${serie}</dd>
         ${doi ? `<dt>Publicación</dt><dd><a href="${esc(doi.url)}" target="_blank" rel="noopener">${esc(doi.texto)}</a>${c.cita ? '<br>' + esc(c.cita) : ''}</dd>` : c.cita ? `<dt>Publicación</dt><dd>${esc(c.cita)}</dd>` : ''}
         ${c.notas ? `<dt>Notas</dt><dd>${esc(c.notas)}</dd>` : ''}
@@ -1087,6 +1096,8 @@
             ${num('anio_inicio', 'Año inicial', 'step="1"')}${num('anio_fin', 'Año final', 'step="1"')}
             ${num('anio_eps_085', 'EPS ≥ 0,85 desde', 'step="1"')}${num('anio_muestreo', 'Año de muestreo', 'step="1" min="1900" max="2100"')}
             ${num('n_arboles', 'N.º de árboles', 'step="1" min="1"')}${num('n_radios', 'N.º de radios', 'step="1" min="1"')}
+            <div><label for="c-ultima_revision">Última revisión del cofechado</label><input type="date" id="c-ultima_revision" value="${val('ultima_revision')}" min="1900-01-01" max="${hoyISO()}">
+              <span class="ayuda">Cuándo se revisó por última vez qué series quedan y cómo se corrigieron</span></div>
           </div>
         </fieldset>
         <fieldset><legend>Estadísticos</legend>
@@ -1181,6 +1192,7 @@
         sitio_id: s.id, codigo: $('#c-codigo').value.trim().toUpperCase(), parametro: $('#c-parametro').value, estado: $('#c-estado').value,
         anio_inicio: ent('anio_inicio'), anio_fin: ent('anio_fin'), anio_eps_085: ent('anio_eps_085'), anio_muestreo: ent('anio_muestreo'),
         n_arboles: ent('n_arboles'), n_radios: ent('n_radios'),
+        ultima_revision: $('#c-ultima_revision').value || null,
         intercorrelacion: ent('intercorrelacion'), sensibilidad_media: ent('sensibilidad_media'), rbar: ent('rbar'), eps: ent('eps'),
         estandarizacion: vacioANulo($('#c-estandarizacion').value), disponibilidad: $('#c-disponibilidad').value,
         enlace_serie: vacioANulo($('#c-enlace').value), doi: vacioANulo($('#c-doi').value), cita: vacioANulo($('#c-cita').value), notas: vacioANulo($('#c-notas').value),
@@ -1196,6 +1208,7 @@
       if (fila.anio_inicio !== null && fila.anio_fin !== null && fila.anio_fin < fila.anio_inicio) errores.push('El año final es anterior al inicial.');
       if (fila.anio_eps_085 !== null && fila.anio_inicio !== null && fila.anio_fin !== null && (fila.anio_eps_085 < fila.anio_inicio || fila.anio_eps_085 > fila.anio_fin)) errores.push('El año con EPS ≥ 0,85 debe estar dentro del período.');
       if (fila.n_radios !== null && fila.n_arboles !== null && fila.n_radios < fila.n_arboles) errores.push('Hay menos radios que árboles.');
+      if (fila.ultima_revision && fila.ultima_revision > hoyISO()) errores.push('La última revisión del cofechado no puede ser una fecha futura.');
       [['rbar', -1, 1], ['eps', 0, 1], ['intercorrelacion', -1, 1]].forEach(([k, a, b]) => { if (fila[k] !== null && (fila[k] < a || fila[k] > b)) errores.push(k + ' debe estar entre ' + a + ' y ' + b + '.'); });
       if (fila.enlace_serie && !urlSegura(fila.enlace_serie)) errores.push('El enlace a la serie debe comenzar con https:// o http://');
       if (fila.doi && !enlaceDOI(fila.doi)) errores.push('El DOI no tiene un formato válido (10.xxxx/...).');
