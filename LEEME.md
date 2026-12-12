@@ -124,7 +124,7 @@ Si GitHub te manda un correo de **"All jobs have failed"**, significa que las do
 En **Importar** se aceptan CSV o TXT (separados por comas, punto y coma o tabulaciones), Excel, GPX, KML y GeoJSON.
 
 - Cada fila es un sitio, o un sitio con una cronología. Un sitio con varias cronologías repite su código en varias filas.
-- Si un código ya existe en el catálogo, solo se agregan las cronologías a ese sitio.
+- Si un código ya existe en el catálogo, solo se agregan las cronologías a ese sitio. Por eso esas filas pueden venir sin coordenadas: no se usan. Si las traen, se validan igual. Un sitio nuevo sí necesita sus coordenadas.
 - Las columnas se asignan solas cuando sus nombres son reconocibles; si no, se eligen a mano.
 - Coordenadas: grados decimales, grados-minutos-segundos o UTM (zonas 17 a 20 sur), en WGS84, PSAD56 o SAD69. Todo se guarda en WGS84.
 - Antes de guardar se muestran las filas con errores (que no se guardan) y avisos, como sitios a menos de 500 m de otro ya registrado.

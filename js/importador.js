@@ -342,21 +342,32 @@
 
       let lat = null, lon = null, coordOriginal = '', formatoOriginal = '';
       const datum = opciones.datum || 'WGS84';
+      // Para un sitio que ya está en el catálogo solo se agregan cronologías y
+      // sus coordenadas no se tocan, así que no hace falta repetirlas: una
+      // fila sin coordenadas de un sitio registrado no es un error. Es lo que
+      // trae la ficha que exporta DPI, que no sabe dónde está el sitio. Si la
+      // fila sí trae coordenadas, se validan igual.
+      const yaRegistrado = !!(codigo && opciones.sitiosExistentes &&
+        opciones.sitiosExistentes.some((s) => s.codigo === codigo));
+      const erroresCoord = [];
+      let sinCoordenadas;
       if (opciones.formatoCoord === 'utm') {
         const e = valor(fila, 'este'), n = valor(fila, 'norte');
         const zona = valor(fila, 'zona') || opciones.zonaFija;
-        if (!e || !n) errores.push('faltan coordenadas UTM');
-        else if (!zona) errores.push('falta la zona UTM');
+        sinCoordenadas = !e && !n;
+        if (!e || !n) erroresCoord.push('faltan coordenadas UTM');
+        else if (!zona) erroresCoord.push('falta la zona UTM');
         else {
           const r = C.utmAWGS84(e, n, zona, null, datum);
-          if (r.error) errores.push('UTM: ' + r.error);
+          if (r.error) erroresCoord.push('UTM: ' + r.error);
           else { lat = r.lat; lon = r.lon; coordOriginal = zona + ' ' + e + ' ' + n; formatoOriginal = 'utm'; }
         }
       } else {
         const tLat = valor(fila, 'latitud'), tLon = valor(fila, 'longitud');
+        sinCoordenadas = !tLat && !tLon;
         const rLat = C.leerCoordenada(tLat, 'lat'), rLon = C.leerCoordenada(tLon, 'lon');
-        if (rLat.error) errores.push('latitud ' + rLat.error);
-        if (rLon.error) errores.push('longitud ' + rLon.error);
+        if (rLat.error) erroresCoord.push('latitud ' + rLat.error);
+        if (rLon.error) erroresCoord.push('longitud ' + rLon.error);
         if (!rLat.error && !rLon.error) {
           const g = C.geograficasAWGS84(rLat.valor, rLon.valor, datum);
           lat = g.lat; lon = g.lon;
@@ -364,6 +375,7 @@
           formatoOriginal = /[°'"NSEWO\s]/i.test(tLat.replace(/^-/, '')) ? 'gms' : 'decimal';
         }
       }
+      if (!(yaRegistrado && sinCoordenadas)) errores.push(...erroresCoord);
       if (lat !== null && opciones.hemisferioSurOeste && (lat > 0 || lon > 0)) {
         avisos.push('coordenada positiva: revisa el signo (¿falta S u O?)');
       }
